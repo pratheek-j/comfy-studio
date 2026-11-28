@@ -3,6 +3,17 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-11-28
+
+### Added
+
+- Idle watchdog: the engine stops itself after 5 minutes without an image job to give its memory back (configurable, never interrupts a running or queued job).
+- `COMFY_EXTRA_ARGS` environment variable to pass extra flags to ComfyUI when starting the server.
+
+### Changed
+
+- `studio.py` exits with a clear message (code 3) that mentions the idle stop when the engine is not running.
+
 ## [0.1.0] - 2026-11-28
 
 First release.
@@ -17,7 +28,6 @@ First release.
 - Limits-first behaviour: requests are checked against a short measured benchmark of the Mac (`limits.json`) before running.
 - Project folders under `~/ComfyStudio` with a metadata file next to every image, a catalog of all images, reuse of
   identical requests, and `--count` for several seeds in one request.
-- Idle watchdog: the engine stops itself after 5 minutes without an image job to give its memory back (configurable, never interrupts a running or queued job).
 - Read-only, buttons-free viewer that shows the exact workflow embedded in any generated image.
 - Agent skill (`skills/comfy-studio`) describing all of the above, and manifests for Claude Code and Cursor.
 
