@@ -64,6 +64,23 @@ def load_json(path: Path) -> dict | None:
         return None
 
 
+DEFAULT_IDLE_MINUTES = 5.0
+
+
+def idle_minutes() -> float:
+    """Minutes without an image job after which the idle watchdog stops ComfyUI (0 = never).
+
+    Precedence: env COMFY_IDLE_MINUTES, then "idle_minutes" in config.json, then the default.
+    """
+    raw = os.environ.get("COMFY_IDLE_MINUTES")
+    if raw is None:
+        raw = (load_json(STUDIO / "config.json") or {}).get("idle_minutes")
+    try:
+        return max(float(raw), 0.0) if raw is not None else DEFAULT_IDLE_MINUTES
+    except (TypeError, ValueError):
+        return DEFAULT_IDLE_MINUTES
+
+
 def load_lock() -> dict:
     lock = load_json(LOCK_FILE)
     if not lock:

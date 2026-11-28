@@ -38,7 +38,7 @@ from pathlib import Path
 
 from setup_runtime import run_setup
 from studio_env import (BASE_URL, COMFY_CLI, EXIT_JOB_FAILED, EXIT_NO_SERVER, EXIT_REFUSED, HOST, LOCK_FILE, PORT,
-                        PROJECTS, ROOT, RUNTIME, STUDIO, StudioError, hardware, load_json, note)
+                        PROJECTS, ROOT, RUNTIME, STUDIO, StudioError, hardware, idle_minutes, load_json, note)
 
 SERVER_SH = ROOT / "scripts" / "comfy-server.sh"
 STUDIO_PY = ROOT / "scripts" / "studio.py"
@@ -221,7 +221,8 @@ def server_up() -> bool:
 
 def require_server() -> None:
     if not server_up():
-        raise StudioError(f"ComfyUI is not running at {BASE_URL}. Start it: {SERVER_SH} start", EXIT_NO_SERVER)
+        raise StudioError(f"ComfyUI is not running at {BASE_URL} (it stops itself after {idle_minutes():g} idle minutes to free memory). "
+                          f"Start it: {SERVER_SH} start", EXIT_NO_SERVER)
     if not COMFY_CLI.exists():
         raise StudioError(f"{COMFY_CLI} missing: the plugin is not set up yet. Run: python3 {STUDIO_PY} setup", EXIT_REFUSED)
 
@@ -538,7 +539,7 @@ def cmd_doctor(_: argparse.Namespace) -> dict:
     free = shutil.disk_usage(STUDIO if STUDIO.exists() else Path.home()).free
     report = {"studio": str(STUDIO), "studio_exists": STUDIO.exists(), "models": models, "server_running": server_up(),
               "runtime_ready": (RUNTIME / "venv" / "bin" / "python").exists() and COMFY_CLI.exists() and (RUNTIME / "ComfyUI" / "main.py").exists(),
-              "limits_known": (STUDIO / "limits.json").exists(), "disk_free_gb": round(free / 1024**3, 1), "hardware": hardware()}
+              "limits_known": (STUDIO / "limits.json").exists(), "idle_stop_minutes": idle_minutes(), "disk_free_gb": round(free / 1024**3, 1), "hardware": hardware()}
     report["ok"] = report["studio_exists"] and report["runtime_ready"] and all(m["size_ok"] for m in models)
     if not report["ok"]:
         report["next"] = f"Not set up yet. Run: python3 {STUDIO_PY} setup   (plan only), then add --yes after the user agrees."

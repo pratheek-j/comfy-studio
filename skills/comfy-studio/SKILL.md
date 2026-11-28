@@ -12,7 +12,7 @@ Everything runs on the user's Mac (Apple Silicon, 24 GB or more memory). It is f
 `PLUGIN` below means the folder that contains `scripts/studio.py` and `models.lock.json`. It is the parent of the `skills/` folder this file lives in. If you cannot tell, search for `scripts/studio.py`. `PLUGIN` is notation: substitute the real absolute path (it is not an environment variable).
 
 - Run everything with the system `python3`: `python3 "$PLUGIN/scripts/studio.py" <command> ...`
-- Server control: `"$PLUGIN/scripts/comfy-server.sh" start|stop|status`
+- Server control: `"$PLUGIN/scripts/comfy-server.sh" start|stop|status`. **The server stops itself after 5 minutes without an image job** (an idle watchdog started by `start`), because ComfyUI otherwise keeps about 15 GB of model weights in the Mac's shared memory. Change it with env `COMFY_IDLE_MINUTES` or `"idle_minutes"` in `~/ComfyStudio/config.json` (0 = never stop by itself); `doctor` shows `idle_stop_minutes`; the watchdog log is `~/ComfyStudio/logs/watchdog.log`. It never stops a running or queued job. After an idle stop, just `start` again: the first image then takes about 40 s longer while the models load.
 - Viewer URL: `"$PLUGIN/scripts/open-workflow.sh" --print-url <png>`
 - `studio.py` prints JSON on stdout and notes on stderr. Exit codes: 0 ok, 1 refused (limits, disk, hardware, usage), 3 ComfyUI not running, 4 the job failed.
 - User data lives in `~/ComfyStudio` (override: env `COMFY_STUDIO_HOME`), never in the plugin folder, which is replaced on plugin updates.
@@ -23,7 +23,7 @@ Everything runs on the user's Mac (Apple Silicon, 24 GB or more memory). It is f
 2. If it says it is not set up, run `studio.py setup` (no flags): it only reports a plan and changes nothing. It refuses Intel Macs and Macs under 24 GB (say so plainly and stop, do not try anyway), says if `git` is missing (tell the user to run `xcode-select --install`, wait for it to finish, then retry), and refuses when there is not enough disk (it reports how many GB are needed and free).
 3. Tell the user in plain words, then ask for a yes: "To make images I need to install a private copy of the image software and download the AI model files (about 16 GB; `plan.download_gb` says how much is still missing). It needs about `plan.disk_needed_gb` GB of free space, takes roughly 10 to 40 minutes depending on the connection, runs entirely on your Mac, and costs nothing. OK to go ahead?" Do not install or download without the yes.
 4. After the yes: `studio.py setup --yes`. It takes many minutes, so run it in the background and poll its output; it prints progress on stderr and is safe to re-run if interrupted (downloads resume, finished steps are skipped). Never start it twice at once. Afterwards run `studio.py doctor` and confirm `ok` is true.
-5. Start the server: `comfy-server.sh start` (a few seconds; the first image after a start adds about 40 s while the models load). If port 8188 is busy (for example ComfyUI Desktop is open) it picks the next free port by itself and says so; never touch ComfyUI Desktop.
+5. Start the server: `comfy-server.sh start` (a few seconds; the first image after a start adds about 40 s while the models load). It stops itself after 5 idle minutes (see section 0), so you may need to start it again later in the conversation. If port 8188 is busy (for example ComfyUI Desktop is open) it picks the next free port by itself and says so; never touch ComfyUI Desktop.
 6. Ask the user what they would like to make, as a short choice:
    - Create an image from a description
    - Edit one of their photos with an instruction ("make the sweater navy blue")
@@ -84,7 +84,7 @@ studio.py init                        create the ~/ComfyStudio folders (setup do
 - **Fixed seed to tune a prompt:** reuse `--seed` and change only the prompt to isolate its effect; vary the seed to test robustness. Each result is a new file.
 - **Time:** use the estimate the tool prints (stderr) or `check`. Over a minute: tell the user first. If a call may outlive your tool timeout, run it in the background and poll; a running job keeps going, never re-submit it.
 - Always open the finished PNG with your image reader and look before telling the user it worked. Report the file path.
-- When the user is finished, offer `comfy-server.sh stop` (it holds a lot of memory while running).
+- The server frees its memory by itself after 5 idle minutes; if the user wants it gone sooner (for example before a video call or heavy work), run `comfy-server.sh stop`.
 
 ## 5. What each task needs
 
@@ -111,7 +111,7 @@ Natural sentences work; there is no negative prompt. Describe subject, setting, 
 **When:** right after you finish generating or editing, end with ONE short plain question, for example: "Want me to show how this image was made? I can open the workflow in a view-only window." Skip it if the user already declined in this conversation or just ignored your offer. If they ask to see it, do not ask, just show it. Wording: no jargon (not "graph", "subgraph", "nodes"); say "workflow" or "how it was made".
 
 **How:**
-1. `comfy-server.sh status`; if stopped, `start` it and say so.
+1. `comfy-server.sh status`; if stopped (including after an idle stop), `start` it and say so. The page stops working if the server stops again after 5 idle minutes; start it again to reload.
 2. `open-workflow.sh --print-url <png under ~/ComfyStudio/projects>` prints a URL. It refuses a PNG outside `projects/` (use `adopt`) or without an embedded workflow. Nothing is uploaded or copied.
 3. Open the URL in the harness's own managed browser if it has one (Cursor: `browser_navigate` with `newTab: true`, `position: "side"`). If there is no browser tool, run the script without `--print-url` to open the system browser.
 4. Tell the user in one or two sentences what they see: their description, the box that does the work, the starting picture (edits), and the finished picture. The numbered steps inside the box are only for curiosity.
@@ -130,7 +130,7 @@ Natural sentences work; there is no negative prompt. Describe subject, setting, 
 | setup: not enough disk | too little free space | ask the user to free the stated amount; do not delete their files |
 | setup download keeps failing | network | re-run `setup --yes`: it resumes where it stopped |
 | setup: checksum failed | corrupt download | the bad file is deleted; re-run `setup --yes` |
-| exit 3 from studio.py | ComfyUI not running | `comfy-server.sh start` |
+| exit 3 from studio.py | ComfyUI not running, or it stopped itself after the idle time (check `~/ComfyStudio/logs/watchdog.log`) | `comfy-server.sh start`, then retry |
 | `comfy-server.sh start` uses a different port | 8188 busy (e.g. ComfyUI Desktop) | fine; studio.py and the scripts follow it automatically |
 | `status` exit 1 | another program answers on the port | do not touch it; start picks another port |
 | error "stopped answering during the job" | ComfyUI died, most likely out of memory | tell the user, read the log tail in `~/ComfyStudio/logs`, restart once, retry smaller; never loop retries |
@@ -146,4 +146,5 @@ Natural sentences work; there is no negative prompt. Describe subject, setting, 
 - Shipped workflows (do not hand-edit JSON; use `studio.py`): `workflows/flux2_klein_distilled_t2i.json` and `workflows/flux2_klein_edit_4b_distilled.json`.
 - Not supported yet: agent-written custom workflows, combining two images, other models. Do not improvise them.
 - Scripts manage only this plugin's ComfyUI. Never start, stop or kill ComfyUI Desktop.
+- Memory (measured once on an M4 Pro 24 GB): a 1024x1024 image peaks at about 20 GB of the server's footprint and an edit at about 21 GB, because the model weights alone are about 15 GB; with the server idle but models loaded it held 9 to 15 GB (varies), and after stopping it holds nothing. `--reserve-vram 6` did NOT lower the peak or speed up anything, so it is not used; extra ComfyUI flags can be passed with env `COMFY_EXTRA_ARGS` to `comfy-server.sh start` for experiments. The idle watchdog (section 0) is what gives memory back.
 - The model weights are downloaded from Hugging Face; the FLUX.2 klein 4B and Qwen3 text-encoder repos are labelled Apache-2.0. The VAE file comes from a repo whose card carries a non-commercial label and its own license is unverified; if the user plans commercial use, tell them to check the upstream licenses. Credits and license details for everything the plugin downloads are in `THIRD_PARTY_NOTICES.md` at the plugin root.

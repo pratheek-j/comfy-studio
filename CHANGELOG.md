@@ -17,6 +17,7 @@ First release.
 - Limits-first behaviour: requests are checked against a short measured benchmark of the Mac (`limits.json`) before running.
 - Project folders under `~/ComfyStudio` with a metadata file next to every image, a catalog of all images, reuse of
   identical requests, and `--count` for several seeds in one request.
+- Idle watchdog: the engine stops itself after 5 minutes without an image job to give its memory back (configurable, never interrupts a running or queued job).
 - Read-only, buttons-free viewer that shows the exact workflow embedded in any generated image.
 - Agent skill (`skills/comfy-studio`) describing all of the above, and manifests for Claude Code and Cursor.
 

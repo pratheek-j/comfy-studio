@@ -10,7 +10,7 @@ Setup runs commands and downloads files, so it is worth knowing exactly what:
   dependency ranges are not pinned by this plugin).
 - Three model files from Hugging Face, each verified against a sha256 recorded in `models.lock.json` before use.
 - ComfyUI listens on `127.0.0.1` only (a local port, 8188 or the next free one). It has no login, so anything running on
-  your Mac can reach it while it runs. Stop it when you are done (`scripts/comfy-server.sh stop`).
+  your Mac can reach it while it runs. It stops itself after 5 minutes without an image job (`COMFY_IDLE_MINUTES`, 0 disables), or stop it yourself with `scripts/comfy-server.sh stop`.
 - Prompts and images stay on your Mac. Nothing is sent to a cloud service by this plugin.
 
 Everything the plugin writes is under `~/ComfyStudio` (or `COMFY_STUDIO_HOME`).

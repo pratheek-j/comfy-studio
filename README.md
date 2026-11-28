@@ -84,6 +84,7 @@ Asking for several images runs them one after another.
 - Short text in pictures worked well in tests (capital letters, English). Longer, lowercase or non-English text was not tested; AI-rendered text is not always exact.
 - Not supported: video, masks or inpainting, combining two photos, other models, upscaling.
 - The viewer page is tuned to ComfyUI v0.46.4 (pinned). Do not upgrade ComfyUI inside the runtime folder.
+- The engine stops itself after 5 minutes without an image job, so it does not keep about 15 GB of your Mac's memory while you do something else. The next image starts it again (about 40 s extra while the models load). Change the time with `COMFY_IDLE_MINUTES` or `"idle_minutes"` in `~/ComfyStudio/config.json`; 0 turns it off.
 - If port 8188 is taken (for example ComfyUI Desktop is open), Comfy Studio uses the next free port by itself. It never touches ComfyUI Desktop.
 
 ## Troubleshooting
