@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-11-28
+
+First release.
+
+### Added
+
+- Text to image with FLUX.2 klein 4B (distilled, bf16) on a private, pinned ComfyUI (v0.46.4) on Apple Silicon Macs with
+  24 GB or more.
+- Edit one photo from a text instruction, including adding text to an image and changing text already in one.
+- First-run `setup`: hardware and disk checks, a plan shown before anything is installed, resumable model downloads with
+  sha256 verification, automatic fallback to the next free port if 8188 is busy.
+- Limits-first behaviour: requests are checked against a short measured benchmark of the Mac (`limits.json`) before running.
+- Project folders under `~/ComfyStudio` with a metadata file next to every image, a catalog of all images, reuse of
+  identical requests, and `--count` for several seeds in one request.
+- Read-only, buttons-free viewer that shows the exact workflow embedded in any generated image.
+- Agent skill (`skills/comfy-studio`) describing all of the above, and manifests for Claude Code and Cursor.
+
+### Known limits
+
+- Supported and tested on one machine only (Apple M4 Pro, 24 GB). Timings are single runs.
+- Installing the plugin from a GitHub marketplace in Claude Code or Cursor has not been tested end to end.
+- Not supported: video, masks or inpainting, combining two photos, other models, upscaling.

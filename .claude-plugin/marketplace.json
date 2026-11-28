@@ -1,0 +1,16 @@
+{
+  "name": "comfy-studio",
+  "owner": {
+    "name": "pratheek-j"
+  },
+  "metadata": {
+    "description": "Local image generation and editing for Apple Silicon Macs"
+  },
+  "plugins": [
+    {
+      "name": "comfy-studio",
+      "source": "./",
+      "description": "Generate and edit images on your own Mac with FLUX.2 klein 4B through a private local ComfyUI."
+    }
+  ]
+}

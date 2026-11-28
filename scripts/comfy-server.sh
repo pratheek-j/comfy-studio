@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Start/stop/status for the PLUGIN-OWNED ComfyUI (~/ComfyStudio/runtime/ComfyUI). Never touches ComfyUI Desktop.
+#
+# Usage: comfy-server.sh start|stop|status
+# Env:   COMFY_HOST, COMFY_PORT (default 127.0.0.1:8188), COMFY_STUDIO_HOME (default ~/ComfyStudio)
+# Exit:  status -> 0 running, 3 stopped, 1 another program answers on the port
+#
+# ComfyUI reads models from ~/ComfyStudio/models and uses ~/ComfyStudio/projects as BOTH its input
+# and output directory, so generated images and reference images live in the same project folders.
+# If port 8188 is busy (for example ComfyUI Desktop is open) and COMFY_PORT was not set, the next free port
+# is used. The port in use is recorded in ~/ComfyStudio/runtime/port so studio.py finds it; `stop` forgets it.
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
+
+PY="${RUNTIME}/venv/bin/python"
+MAIN="${RUNTIME}/ComfyUI/main.py"
+PIDFILE="${RUNTIME}/comfyui.pid"
+PORTFILE="${RUNTIME}/port"
+YAML="${RUNTIME}/extra_model_paths.yaml"
+VIEWER_SRC="${ROOT}/extensions/readonly_viewer"
+VIEWER_LINK="${RUNTIME}/ComfyUI/custom_nodes/readonly_viewer"
+
+[[ -x "$PY" && -f "$MAIN" ]] || die "the ComfyUI runtime is not installed in ${RUNTIME}. Run: python3 ${STUDIO_PY} setup"
+
+# URL of the running server: the port recorded at start wins over any COMFY_PORT in the caller's environment.
+running_url() {
+  echo "http://${COMFY_HOST}:$(cat "$PORTFILE" 2>/dev/null || echo "$COMFY_PORT")"
+}
+
+# True when the pid in PIDFILE is alive AND is our main.py (guards against pid reuse and foreign processes).
+our_pid() {
+  [[ -f "$PIDFILE" ]] || return 1
+  local pid
+  pid="$(cat "$PIDFILE")"
+  [[ -n "$pid" ]] && ps -p "$pid" -o command= 2>/dev/null | grep -qF "$MAIN"
+}
+
+# Fails with an actionable message when a model file is missing (e.g. ~/ComfyStudio was moved or deleted).
+require_models() {
+  local missing=() f
+  for f in diffusion_models/flux-2-klein-4b.safetensors text_encoders/qwen_3_4b.safetensors vae/flux2-vae.safetensors; do
+    [[ -f "${MODELS_DIR}/${f}" ]] || missing+=("$f")
+  done
+  if (( ${#missing[@]} > 0 )); then
+    die "model files missing in ${MODELS_DIR}: ${missing[*]}. If you moved ~/ComfyStudio, set COMFY_STUDIO_HOME to its new location. Otherwise ask the user before downloading (~16 GB): python3 ${STUDIO_PY} setup --yes"
+  fi
+}
+
+# Point ComfyUI's custom_nodes at THIS copy of the viewer extension. The plugin folder moves when the plugin
+# is updated, so the link is refreshed on every start (ln -n replaces a link that points at an old location).
+link_viewer() {
+  [[ -d "$VIEWER_SRC" ]] || return 0
+  mkdir -p "$(dirname "$VIEWER_LINK")"
+  ln -sfn "$VIEWER_SRC" "$VIEWER_LINK"
+}
+
+# Chooses the port: an explicit COMFY_PORT is final; otherwise 8188, or the next free port above it.
+choose_port() {
+  if [[ -n "$COMFY_PORT_EXPLICIT" ]]; then
+    if port_in_use "$COMFY_PORT"; then
+      die "port ${COMFY_PORT} is already in use by another program. Pick another port: COMFY_PORT=<free port> $0 start"
+    fi
+    echo "$COMFY_PORT" >"$PORTFILE"
+    return 0
+  fi
+  local p
+  for p in $(seq 8188 8208); do
+    if ! port_in_use "$p"; then
+      COMFY_PORT="$p"
+      COMFY_URL="http://${COMFY_HOST}:${COMFY_PORT}"
+      [[ "$p" == "8188" ]] || echo "note: port 8188 is busy (maybe ComfyUI Desktop is open); using ${p} instead" >&2
+      echo "$p" >"$PORTFILE"
+      return 0
+    fi
+  done
+  die "no free port between 8188 and 8208"
+}
+
+start() {
+  if our_pid; then
+    echo "already running (pid $(cat "$PIDFILE")) at $(running_url)"
+    return 0
+  fi
+  require_models
+  mkdir -p "$RUNTIME" "$PROJECTS_DIR" "${STUDIO_HOME}/logs" "${RUNTIME}/user"
+  choose_port
+  link_viewer
+  local log="${STUDIO_HOME}/logs/comfyui_${COMFY_PORT}.log"
+
+  cat >"$YAML" <<EOF
+plugin_models:
+  base_path: ${MODELS_DIR}
+  diffusion_models: diffusion_models
+  text_encoders: text_encoders
+  vae: vae
+EOF
+
+  # New session so the server outlives this shell. Absolute paths so `stop` can recognise the process.
+  "$PY" - "$PY" "$MAIN" "$RUNTIME" "$COMFY_HOST" "$COMFY_PORT" "$log" "$PIDFILE" "$YAML" "$PROJECTS_DIR" <<'EOF'
+import subprocess
+import sys
+
+py, main, runtime, host, port, log, pidfile, yaml, projects = sys.argv[1:10]
+cmd = [
+    py, main,
+    "--port", port, "--listen", host,
+    "--extra-model-paths-config", yaml,
+    "--output-directory", projects,
+    "--input-directory", projects,
+    "--user-directory", f"{runtime}/user",
+]
+with open(log, "w") as out:
+    proc = subprocess.Popen(cmd, cwd=f"{runtime}/ComfyUI", stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+with open(pidfile, "w") as f:
+    f.write(str(proc.pid))
+EOF
+
+  local i
+  for i in $(seq 1 90); do
+    if comfy_responding; then
+      echo "started (pid $(cat "$PIDFILE")) at ${COMFY_URL}; log: ${log}"
+      return 0
+    fi
+    our_pid || { tail -n 15 "$log" >&2; rm -f "$PIDFILE" "$PORTFILE"; die "ComfyUI exited during startup (log above)"; }
+    sleep 2
+  done
+  die "ComfyUI did not answer within 180 s; see ${log}"
+}
+
+stop() {
+  if ! our_pid; then
+    rm -f "$PIDFILE"
+    echo "not running (nothing of this plugin's to stop)"
+    return 0
+  fi
+  local pid i
+  pid="$(cat "$PIDFILE")"
+  kill "$pid"
+  for i in $(seq 1 20); do
+    kill -0 "$pid" 2>/dev/null || { rm -f "$PIDFILE" "$PORTFILE"; echo "stopped (pid ${pid})"; return 0; }
+    sleep 1
+  done
+  die "pid ${pid} did not exit after 20 s; not force-killing. Check manually."
+}
+
+status() {
+  if our_pid; then
+    echo "running (pid $(cat "$PIDFILE")) at $(running_url)"
+  elif comfy_responding; then
+    echo "NOT ours: something else answers at ${COMFY_URL}"
+    return 1
+  else
+    echo "stopped"
+    return 3
+  fi
+}
+
+case "${1:-}" in
+  start) start ;;
+  stop) stop ;;
+  status) status ;;
+  *) die "usage: $0 start|stop|status" ;;
+esac
