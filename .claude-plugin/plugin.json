@@ -1,6 +1,6 @@
 {
   "name": "comfy-studio",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Generate and edit images on your own Mac with FLUX.2 klein 4B through a private local ComfyUI. Free, offline after setup. Text-to-image, photo edits, adding and changing text in pictures, project folders with metadata, and a read-only view of how each image was made.",
   "author": {
     "name": "pratheek-j"

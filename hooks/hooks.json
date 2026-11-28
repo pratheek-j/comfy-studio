@@ -12,6 +12,17 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook.sh", "update-check"],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [

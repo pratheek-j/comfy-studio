@@ -3,6 +3,16 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-11-28
+
+### Added
+
+- Automatic update check (Claude Code): at each new or resumed session a background worker refreshes the marketplace and runs `claude plugin update` for this plugin, then the next session tells the user once that it updated. Offline or any failure is silent (logged to `~/ComfyStudio/logs/hooks.log`); applies on the next restart.
+
+### Changed
+
+- The skill now says explicitly that the assistant never copies, moves or uploads the user's input photo: it passes the original path to `studio.py edit --image`, and `studio.py` makes the link (hardlink, no extra disk) ComfyUI needs.
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
