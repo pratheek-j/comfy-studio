@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-11-28
+
+### Added
+
+- Claude Code hooks (`hooks/hooks.json`): a first-run nudge when setup is incomplete, a reminder after each `studio.py generate|edit` to look at the image and offer the workflow view, a macOS notification when a new image is ready (opt out with `COMFY_NOTIFY=0` or `"notifications": false`), and a guarded stop of the engine when a session ends.
+- `comfy-server.sh stop-if-idle`: stops the engine only when no job is running or queued.
+
 ## [0.1.1] - 2026-11-28
 
 ### Added

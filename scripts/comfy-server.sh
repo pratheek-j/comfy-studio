@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start/stop/status for the PLUGIN-OWNED ComfyUI (~/ComfyStudio/runtime/ComfyUI). Never touches ComfyUI Desktop.
 #
-# Usage: comfy-server.sh start|stop|status
+# Usage: comfy-server.sh start|stop|stop-if-idle|status
+#        stop-if-idle stops the server only when no job is running or queued (used when an agent session ends)
 # Env:   COMFY_HOST, COMFY_PORT (default 127.0.0.1:8188), COMFY_STUDIO_HOME (default ~/ComfyStudio),
 #        COMFY_IDLE_MINUTES (default 5; 0 = never stop by itself; or "idle_minutes" in ~/ComfyStudio/config.json),
 #        COMFY_EXTRA_ARGS (extra flags passed to ComfyUI's main.py, e.g. "--reserve-vram 6")
@@ -191,6 +192,24 @@ stop() {
   die "pid ${pid} did not exit after 20 s; not force-killing. Check manually."
 }
 
+# Stops the server only when ComfyUI reports an empty queue. Never interrupts a job.
+stop_if_idle() {
+  if ! our_pid; then
+    echo "not running (nothing of this plugin's to stop)"
+    return 0
+  fi
+  local queue
+  if ! queue="$(curl -fsS -m 3 "$(running_url)/queue" 2>/dev/null)"; then
+    echo "could not ask ComfyUI whether a job is running; leaving it running"
+    return 0
+  fi
+  if grep -q '"queue_running": \[\]' <<<"$queue" && grep -q '"queue_pending": \[\]' <<<"$queue"; then
+    stop
+  else
+    echo "a job is running or queued; leaving the server running (the idle watchdog stops it later)"
+  fi
+}
+
 status() {
   if our_pid; then
     echo "running (pid $(cat "$PIDFILE")) at $(running_url)"
@@ -211,6 +230,7 @@ status() {
 case "${1:-}" in
   start) start ;;
   stop) stop ;;
+  stop-if-idle) stop_if_idle ;;
   status) status ;;
-  *) die "usage: $0 start|stop|status" ;;
+  *) die "usage: $0 start|stop|stop-if-idle|status" ;;
 esac

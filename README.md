@@ -85,6 +85,7 @@ Asking for several images runs them one after another.
 - Not supported: video, masks or inpainting, combining two photos, other models, upscaling.
 - The viewer page is tuned to ComfyUI v0.46.4 (pinned). Do not upgrade ComfyUI inside the runtime folder.
 - The engine stops itself after 5 minutes without an image job, so it does not keep about 15 GB of your Mac's memory while you do something else. The next image starts it again (about 40 s extra while the models load). Change the time with `COMFY_IDLE_MINUTES` or `"idle_minutes"` in `~/ComfyStudio/config.json`; 0 turns it off.
+- In Claude Code the plugin also registers hooks: a macOS notification when an image is ready (turn off with `COMFY_NOTIFY=0` or `"notifications": false` in `~/ComfyStudio/config.json`), a nudge to get set up if you have not yet, a reminder for the assistant to check each image before reporting back, and stopping the engine when you end a session (never while an image is being made). Problems in hooks are logged to `~/ComfyStudio/logs/hooks.log` and never interrupt your session.
 - If port 8188 is taken (for example ComfyUI Desktop is open), Comfy Studio uses the next free port by itself. It never touches ComfyUI Desktop.
 
 ## Troubleshooting

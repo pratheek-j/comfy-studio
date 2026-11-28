@@ -11,6 +11,7 @@ Setup runs commands and downloads files, so it is worth knowing exactly what:
 - Three model files from Hugging Face, each verified against a sha256 recorded in `models.lock.json` before use.
 - ComfyUI listens on `127.0.0.1` only (a local port, 8188 or the next free one). It has no login, so anything running on
   your Mac can reach it while it runs. It stops itself after 5 minutes without an image job (`COMFY_IDLE_MINUTES`, 0 disables), or stop it yourself with `scripts/comfy-server.sh stop`.
+- In Claude Code the plugin registers hooks (`hooks/hooks.json`) that run local scripts automatically: at session start, after a Bash command that calls `studio.py generate` or `edit`, and at session end. They only read the tool's JSON input, show a macOS notification (the text is passed as an argument, never built into a script), and run `scripts/comfy-server.sh stop-if-idle`. They make no network calls. Disable notifications with `COMFY_NOTIFY=0`; disable the hooks by disabling the plugin.
 - Prompts and images stay on your Mac. Nothing is sent to a cloud service by this plugin.
 
 Everything the plugin writes is under `~/ComfyStudio` (or `COMFY_STUDIO_HOME`).
